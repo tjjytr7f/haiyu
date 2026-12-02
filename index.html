@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>海语新生</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#eaf6f8;font-family:sans-serif;overflow:hidden;user-select:none}
+#stage{position:fixed;inset:0;overflow:hidden}
+.page{position:absolute;inset:0;opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center;background:#eaf6f8}
+.page.show{opacity:1;pointer-events:auto;z-index:1}
+.page.next-in{z-index:2}
+.page.next-in::after{
+  content:"";position:absolute;inset:0;
+  background-image:var(--bg);
+  background-size:contain;background-repeat:no-repeat;background-position:center;background-color:#eaf6f8;
+  clip-path:circle(0% at var(--x,50%) var(--y,50%));
+  animation:spread 1.2s ease-out forwards;
+}
+@keyframes spread{to{clip-path:circle(150% at var(--x,50%) var(--y,50%))}}
+.page img{width:100%;height:100%;object-fit:contain;display:block}
+.ring{position:absolute;width:20px;height:20px;border:3px solid rgba(100,180,220,.9);border-radius:50%;transform:translate(-50%,-50%);animation:ripple .8s ease-out forwards;pointer-events:none;z-index:10}
+@keyframes ripple{to{width:160px;height:160px;opacity:0;border-width:1px}}
+#bar{position:fixed;top:18px;right:22px;color:#88aabb;font-size:14px;z-index:20}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar">1 / 15</div>
+
+<audio id="bgm" src="cool.mp3" loop preload="auto"></audio>
+
+<script>
+const total=15;
+const pair={1:2, 4:5, 7:8, 9:10};
+// 第10页→第11页，其他不变
+const audioMap={2:"01.mp3",4:"02.mp3",5:"03.mp3",7:"04.mp3",8:"05.mp3",11:"06.mp3",12:"07.mp3",13:"08.mp3",14:"09.mp3",15:"10.mp3"};
+
+const stage=document.getElementById("stage");
+const bar=document.getElementById("bar");
+const bgm=document.getElementById("bgm");
+let pages=[], cur=0, currentAudio=null, bgmStarted=false;
+
+function startBgm(){
+  if(bgmStarted) return;
+  bgm.volume=0.25;
+  bgm.play().catch(()=>{});
+  bgmStarted=true;
+}
+
+for(let i=0;i<total;i++){
+  const p=document.createElement("div");
+  p.className="page";
+  const img=new Image();
+  img.src="images/"+String(i+1).padStart(2,"0")+".png";
+  img.onerror=()=>{p.innerHTML='<div style="color:#aaa;font-size:16px">图缺失 images/'+String(i+1).padStart(2,"0")+'.png</div>'};
+  p.appendChild(img);
+  p.style.setProperty('--bg','url(images/'+String(i+1).padStart(2,"0")+'.png)');
+  stage.appendChild(p);
+  pages.push(p);
+}
+
+function playAudio(pageNum){
+  if(currentAudio){currentAudio.pause();currentAudio.currentTime=0;currentAudio=null;}
+  const file=audioMap[pageNum];
+  if(!file) return;
+  const a=new Audio("audio/"+file);
+  a.volume=1;
+  a.play().catch(()=>{});
+  currentAudio=a;
+}
+
+function show(i){
+  cur=Math.max(0,Math.min(total-1,i));
+  pages.forEach((p,k)=>p.classList.toggle("show",k===cur));
+  bar.textContent=(cur+1)+" / 15";
+  playAudio(cur+1);
+}
+
+function goNext(x,y){
+  let target=pair[cur]!==undefined? pair[cur] : (cur>=total-1?0:cur+1);
+  if(target===cur) target=cur>=total-1?0:cur+1;
+  flipTo(target,x,y);
+}
+
+function flipTo(target,x,y){
+  const np=pages[target];
+  np.style.setProperty('--x',x+'px');
+  np.style.setProperty('--y',y+'px');
+  np.classList.add("next-in");
+  np.classList.add("show");
+  pages[cur].classList.remove("show");
+  cur=target;
+  bar.textContent=(cur+1)+" / 15";
+  playAudio(cur+1);
+  setTimeout(()=>np.classList.remove("next-in"),1300);
+}
+
+stage.addEventListener("click",e=>{
+  startBgm();
+  const rect=stage.getBoundingClientRect();
+  const x=e.clientX-rect.left, y=e.clientY-rect.top;
+  const ring=document.createElement("div");
+  ring.className="ring";ring.style.left=x+"px";ring.style.top=y+"px";
+  stage.appendChild(ring);
+  setTimeout(()=>ring.remove(),800);
+  setTimeout(()=>goNext(x,y),120);
+});
+
+document.onkeydown=e=>{
+  if(e.key==="ArrowRight"||e.key===" ")goNext(innerWidth/2,innerHeight/2);
+  if(e.key==="ArrowLeft"){let t=cur<=0?total-1:cur-1;flipTo(t,innerWidth/2,innerHeight/2);}
+};
+
+show(0);
+</script>
+</body>
+</html>
